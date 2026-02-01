@@ -16,16 +16,16 @@ MAPS = [
         "...PP..........PP...",
         "X..........P.......X",
     ],
-    [ # Map 1: The AI-Chimney Design (Clean vertical paths)
+     [ # Map 1: The AI-Chimney (Vertical paths on the sides and center)
         "PPPPPPPPPPPPPPPPPPPP",
         "....................",
-        ".PP....PP....PP....P", # Gaps are aligned in 3 distinct "chimneys"
+        ".PP.....PPPP.....PP.", # Row 3: Large gap in center
         "....................",
-        "....PP....PP....PP..",
+        ".....PP......PP.....", # Row 5: Large gaps on sides
         "....................",
-        ".PP....PP....PP....P",
+        ".PP.....PPPP.....PP.", # Row 7
         "....................",
-        "X........XX........X",
+        "X..................X", # Row 9
     ]
 ]
 

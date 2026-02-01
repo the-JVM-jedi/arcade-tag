@@ -32,6 +32,13 @@ PATH_PLAYER_2 = ":resources:images/animated_characters/male_adventurer/maleAdven
 PATH_PLATFORM = ":resources:images/tiles/grassMid.png"
 PATH_OBSTACLE = ":resources:images/tiles/boxCrate_double.png"
 PATH_COIN = ":resources:images/items/gold_1.png"
+PATH_P1 = ":resources:images/animated_characters/female_adventurer/femaleAdventurer"
+PATH_CPU = ":resources:images/animated_characters/robot/robot"
+
+# --- Animation Settings (Meta-programming) ---
+# Higher number = slower leg movement
+ANIMATION_SPEED_DIVISOR = 4 
+WALK_FRAME_COUNT = 8
 
 # --- AI Brain Tuning (Meta-Parameters) ---
 AI_REACTION_TIME        = 0.05
