@@ -18,9 +18,9 @@ SPRITE_SCALING = (GRID_UNIT_SIZE * 0.75) / 128
 GRAVITY = 0.7
 JUMP_SPEED = 18
 MOVE_SPEED = 4
-BOOST_SPEED = 8
+BOOST_SPEED = 6
 COIN_THRESHOLD = 5
-TAG_TIMER_START = 20.0
+TAG_TIMER_START = 30.0
 TAG_COOLDOWN = 1.5
 
 # Abstract Commands
@@ -33,19 +33,19 @@ PATH_PLATFORM = ":resources:images/tiles/grassMid.png"
 PATH_OBSTACLE = ":resources:images/tiles/boxCrate_double.png"
 PATH_COIN = ":resources:images/items/gold_1.png"
 
-# --- AI Brain Tuning ---
+# --- AI Brain Tuning (Meta-Parameters) ---
 AI_REACTION_TIME        = 0.05
-AI_STUCK_TIME_LIMIT     = 0.5
-AI_ESCAPE_TIME_LIMIT    = 1.0
+AI_STUCK_TIME_LIMIT     = 0.5 
+AI_ESCAPE_TIME_LIMIT    = 0.8
 AI_STUCK_VEL_LIMIT      = 0.5
-AI_JUMP_GAP_HEIGHT      = 50
-AI_ALIGN_GAP_WIDTH      = 25
+AI_JUMP_GAP_HEIGHT      = 40   # Reduced to trigger climbing earlier
+AI_ALIGN_GAP_WIDTH      = 40   # Increased to prevent horizontal "shaking"
 AI_JUMP_COOLDOWN_TIME   = 0.2
 AI_COIN_BASE_REWARD     = 1000
 AI_COIN_RISK_MODIFIER   = 0.6
 AI_SCREEN_EDGE_MARGIN   = 50
 AI_STUCK_DISPLACEMENT_LIMIT = 1.0
-AI_CEILING_DETECTION_DIST = 100
-AI_EDGE_FINDER_RANGE      = 3
+AI_CEILING_DETECTION_DIST = 70 # Look exactly at the tile above (80px grid)
+AI_EDGE_FINDER_RANGE      = 10 # Scan wider for the 20-column map
 AI_FEAR_RADIUS = 350
 AI_STALL_HEIGHT = 400
