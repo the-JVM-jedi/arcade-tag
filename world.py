@@ -2,7 +2,7 @@ import random
 import arcade
 
 WORLD_GRID_DIMENSIONS = 10
-WORLD_GRID_UNIT_SQUARE_SIZE = 128
+WORLD_GRID_UNIT_SQUARE_SIZE = 96
 PLATFORM = "Platform"
 OBSTACLE = "Obstacle"
 COIN = "Coin"
