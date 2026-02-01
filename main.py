@@ -1,94 +1,144 @@
-"""
-Platformer Game
-
-python -m arcade.examples.platform_tutorial.02_draw_sprites
-"""
 import arcade
-from world import (
-    WorldCoordinates, ObstacleMatrix,
-    WORLD_GRID_ENTITIES, SPRITE_OPTIONS,
-    PLATFORM, PLATFORM_OBJECT, OBSTACLE,
-    WORLD_GRID_UNIT_SQUARE_SIZE)
-# Constants
-WINDOW_WIDTH = 960
-WINDOW_HEIGHT = 960
-WINDOW_TITLE = "Platformer"
+from settings import *
+from world import WorldCoordinates, CoinService, PLATFORM, OBSTACLE, PLATFORM_OBJECT
+from input_handler import KeyboardController
+from ai_module import AIController
 
-TILE_SCALING = 0.75
-OBSTACLE_SCALING = 0.75 * 0.75
-PLATFORM_SCALING = 0.75 * 0.25
+class MenuView(arcade.View):
+    def on_show_view(self): arcade.set_background_color(arcade.color.CORNFLOWER_BLUE)
+    def on_draw(self):
+        self.clear()
+        arcade.draw_text("TAG PLATFORMER", SCREEN_WIDTH/2, SCREEN_HEIGHT/2, arcade.color.WHITE, 40, anchor_x="center")
+        arcade.draw_text("Click to Start | P1: WASD vs CPU", SCREEN_WIDTH/2, SCREEN_HEIGHT/2-50, arcade.color.WHITE, 15, anchor_x="center")
+    def on_mouse_press(self, x, y, button, modifiers):
+        gv = GameView()
+        gv.setup()
+        self.window.show_view(gv)
 
-class GameView(arcade.Window):
-    """
-    Main application class.
-    """
+class Player(arcade.Sprite):
+    def __init__(self, name):
+        super().__init__()
+        self.name, self.is_it, self.coins, self.speed_boost_timer = name, False, 0, 0
+        self.scale = SPRITE_SCALING
+        self.idle_texture = arcade.load_texture(f"{PATH_PLAYER}_idle.png")
+        self.jump_texture = arcade.load_texture(f"{PATH_PLAYER}_jump.png")
+        self.walk_textures = [arcade.load_texture(f"{PATH_PLAYER}_walk1.png"), 
+                              arcade.load_texture(f"{PATH_PLAYER}_walk2.png")]
+        self.texture, self.cur_texture = self.idle_texture, 0
 
+    def execute_command(self, cmd, physics_engine):
+        speed = BOOST_SPEED if self.speed_boost_timer > 0 else MOVE_SPEED
+        if cmd == CMD_LEFT: self.change_x = -speed
+        elif cmd == CMD_RIGHT: self.change_x = speed
+        elif cmd == CMD_STOP: self.change_x = 0
+        elif cmd == CMD_UP and physics_engine.can_jump(): self.change_y = JUMP_SPEED
+
+    def update_animation(self):
+        if self.change_x < 0:
+            self.texture = self.walk_textures[self.cur_texture // 5 % 2]
+            self.cur_texture += 1
+        elif self.change_x > 0:
+            self.texture = self.walk_textures[self.cur_texture // 5 % 2]
+            self.cur_texture += 1
+        elif abs(self.change_y) > 0.1: self.texture = self.jump_texture
+        else: self.texture = self.idle_texture
+
+class GameView(arcade.View):
     def __init__(self):
+        super().__init__()
+        self.world = WorldCoordinates()
+        self.wall_list, self.coin_list = arcade.SpriteList(use_spatial_hash=True), arcade.SpriteList()
+        self.player1, self.player2 = Player("P1"), Player("CPU")
+        self.tag_timer, self.tag_cooldown = TAG_TIMER_START, 0
+        self.p1_control = KeyboardController({arcade.key.W: CMD_UP, arcade.key.A: CMD_LEFT, arcade.key.D: CMD_RIGHT})
+        self.p2_control = AIController(self.player2, self.player1, self.coin_list, self.world)
 
-        # Call the parent class and set up the window
-        super().__init__(WINDOW_WIDTH, WINDOW_HEIGHT, WINDOW_TITLE)
-
-        self.wall_list = arcade.SpriteList(use_spatial_hash=True)
-        self._generate_sprite_list()
-        #breakpoint()
-        self.background_color = arcade.csscolor.CORNFLOWER_BLUE
-
-    def _generate_sprite_list(self):
-        world_coordinates = WorldCoordinates()
-        #breakpoint()
-        for x in world_coordinates.coordinate_object_dict:
-            if world_coordinates.coordinate_object_dict.get(x) == WORLD_GRID_ENTITIES.get(PLATFORM):
-                entity = arcade.Sprite(SPRITE_OPTIONS.get("grass_platform"), scale=TILE_SCALING)
-                left, bottom = x
-                entity.height = entity.height * PLATFORM_SCALING
-                entity.position = (left, bottom)
-                print(f"Only surface: {entity.size}")
-                print(entity.size)
-                self.wall_list.append(entity)
-            if world_coordinates.coordinate_object_dict.get(x) == WORLD_GRID_ENTITIES.get(OBSTACLE):
-                entity = arcade.Sprite(SPRITE_OPTIONS.get(OBSTACLE), scale=OBSTACLE_SCALING)
-                left, bottom = x
-                entity.position = (left, bottom)
-                print(f"Only object: {entity.size}")
-                self.wall_list.append(entity)
-            if world_coordinates.coordinate_object_dict.get(x) == WORLD_GRID_ENTITIES.get(PLATFORM_OBJECT):
-                entity_1 = arcade.Sprite(SPRITE_OPTIONS.get("grass_platform"), scale=TILE_SCALING)
-                left, bottom = x
-                entity_1.position = (left, bottom)
-                entity_1.height = entity_1.height * PLATFORM_SCALING 
-                entity_2 = arcade.Sprite(SPRITE_OPTIONS.get(OBSTACLE), scale=OBSTACLE_SCALING)
-                entity_2.position = (left, bottom)
-                entity_2.bottom = entity_1.top
-                print(f"Platform+Object, Platform: {entity_1.size}")
-                print(f"Platform+Object, Object: {entity_2.size}")
-                self.wall_list.append(entity_1)
-                self.wall_list.append(entity_2)
-            
     def setup(self):
-        """Set up the game here. Call this function to restart the game."""
-        pass
+        for pos, ent in self.world.coordinate_object_dict.items():
+            cx, cy = pos[0] + GRID_UNIT_SIZE//2, pos[1] + GRID_UNIT_SIZE//2
+            if ent in [PLATFORM, PLATFORM_OBJECT]:
+                s = arcade.Sprite(PATH_PLATFORM, TILE_SCALING); s.position = (cx, cy); self.wall_list.append(s)
+            if ent in [OBSTACLE, PLATFORM_OBJECT]:
+                s = arcade.Sprite(PATH_OBSTACLE, TILE_SCALING)
+                s.position = (cx, cy + (GRID_UNIT_SIZE//2 if ent == PLATFORM_OBJECT else 0)); self.wall_list.append(s)
+        
+        for _ in range(8):
+            c = arcade.Sprite(PATH_COIN, 0.5); c.visible = False; self.coin_list.append(c)
+        self.coin_service = CoinService(self.world)
+        self.coin_service.refresh_coins(self.coin_list)
+        
+        self.phys1 = arcade.PhysicsEnginePlatformer(self.player1, gravity_constant=GRAVITY, walls=self.wall_list)
+        self.phys2 = arcade.PhysicsEnginePlatformer(self.player2, gravity_constant=GRAVITY, walls=self.wall_list)
+        self.player1.position, self.player2.position = (80, 200), (SCREEN_WIDTH-80, 200)
+        self.player2.is_it = True
+
+    def on_update(self, dt):
+        self.phys1.update(); self.phys2.update()
+        
+        # Screen Bounding Clamping
+        for p in [self.player1, self.player2]:
+            if p.left < 0: p.left = 0
+            if p.right > SCREEN_WIDTH: p.right = SCREEN_WIDTH
+            if p.bottom < 0: p.bottom = 0
+            if p.top > SCREEN_HEIGHT - UI_BANNER_HEIGHT:
+                p.top = SCREEN_HEIGHT - UI_BANNER_HEIGHT
+                p.change_y = 0
+
+        self.player1.update_animation(); self.player2.update_animation()
+        self.player2.execute_command(self.p2_control.get_command(dt), self.phys2)
+        
+        self.tag_timer -= dt
+        if self.tag_cooldown > 0: self.tag_cooldown -= dt
+        if self.tag_timer <= 0:
+            winner = self.player2 if self.player1.is_it else self.player1
+            self.window.show_view(GameOverView(winner.name))
+
+        if arcade.check_for_collision(self.player1, self.player2) and self.tag_cooldown <= 0:
+            self.player1.is_it, self.player2.is_it = not self.player1.is_it, not self.player2.is_it
+            self.tag_timer, self.tag_cooldown = TAG_TIMER_START, TAG_COOLDOWN
+
+        self.coin_service.refresh_coins(self.coin_list)
+        for p in [self.player1, self.player2]:
+            if p.speed_boost_timer > 0: p.speed_boost_timer -= dt
+            for c in arcade.check_for_collision_with_list(p, self.coin_list):
+                if c.visible:
+                    c.visible = False; p.coins += 1
+                    if p.coins >= COIN_THRESHOLD: p.coins, p.speed_boost_timer = 0, 5.0
 
     def on_draw(self):
-        """Render the screen."""
-
-        # Clear the screen to the background color
         self.clear()
-        self.wall_list.draw()
-        #self.wall_list.draw_hit_boxes()
-        #self.player_sprite.draw_hit_box()
-        # Draw our sprites
-        #arcade.draw_sprite(self.player_sprite)
+        self.wall_list.draw(); self.coin_list.draw()
+        arcade.draw_sprite(self.player1); arcade.draw_sprite(self.player2)
+        self._draw_ui()
+
+    def _draw_ui(self):
+        # Draw Banners based on player IT status
+        for i, p in enumerate([self.player1, self.player2]):
+            x = 20 if i == 0 else SCREEN_WIDTH - 220
+            color = arcade.color.RED if p.is_it else arcade.color.GREEN
+            arcade.draw_lrbt_rectangle_filled(x, x+200, SCREEN_HEIGHT-70, SCREEN_HEIGHT-10, color)
+            arcade.draw_text(f"{p.name}: {p.coins}c", x+10, SCREEN_HEIGHT-40, arcade.color.BLACK, 11, bold=True)
+            arcade.draw_text("IT!" if p.is_it else "EVADING", x+10, SCREEN_HEIGHT-60, arcade.color.BLACK, 13, bold=True)
+        arcade.draw_text(f"TIME: {int(self.tag_timer)}", SCREEN_WIDTH/2, SCREEN_HEIGHT-45, arcade.color.WHITE, 18, anchor_x="center")
+
+    def on_key_press(self, key, _):
+        cmd = self.p1_control.handle_press(key)
+        if cmd: self.player1.execute_command(cmd, self.phys1)
+    def on_key_release(self, key, _):
+        cmd = self.p1_control.handle_release(key)
+        if cmd: self.player1.execute_command(cmd, self.phys1)
+
+class GameOverView(arcade.View):
+    def __init__(self, winner): super().__init__(); self.winner = winner
+    def on_draw(self):
+        self.clear()
+        arcade.draw_text(f"WINNER: {self.winner}", SCREEN_WIDTH/2, SCREEN_HEIGHT/2, arcade.color.WHITE, 30, anchor_x="center")
+        arcade.draw_text("Click to Play Again", SCREEN_WIDTH/2, SCREEN_HEIGHT/2-40, arcade.color.GRAY, 15, anchor_x="center")
+    def on_mouse_press(self, x, y, button, modifiers):
+        gv = GameView(); gv.setup(); self.window.show_view(gv)
 
 def main():
-    """Main function"""
-    window = GameView()
-    window.setup()
-    try: 
-        arcade.run()        
-    except KeyboardInterrupt:
-        print("\nGame closed via keyboard interrupt")
-    finally:
-        arcade.exit()
+    window = arcade.Window(SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE)
+    gv = MenuView(); window.show_view(gv); arcade.run()
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__": main()
