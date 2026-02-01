@@ -5,25 +5,48 @@ from input_handler import KeyboardController
 from ai_module import AIController
 
 class MenuView(arcade.View):
+    def __init__(self):
+        super().__init__()
+        self.selected_map = 0
+        self.is_ai_mode = True
+
     def on_show_view(self): arcade.set_background_color(arcade.color.CORNFLOWER_BLUE)
+
     def on_draw(self):
         self.clear()
-        arcade.draw_text("TAG PLATFORMER", SCREEN_WIDTH/2, SCREEN_HEIGHT/2, arcade.color.WHITE, 40, anchor_x="center")
-        arcade.draw_text("Click to Start | P1: WASD vs CPU", SCREEN_WIDTH/2, SCREEN_HEIGHT/2-50, arcade.color.WHITE, 15, anchor_x="center")
+        arcade.draw_text("GAME OF TAG", SCREEN_WIDTH/2, SCREEN_HEIGHT - 100, arcade.color.WHITE, 50, anchor_x="center")
+        
+        # Mode Selection
+        mode_text = "MODE: P1 vs AI" if self.is_ai_mode else "MODE: P1 vs P2 (Arrows)"
+        arcade.draw_text(mode_text, SCREEN_WIDTH/2, SCREEN_HEIGHT/2 + 50, arcade.color.YELLOW, 20, anchor_x="center")
+        
+        # Map Selection
+        arcade.draw_text(f"SELECTED MAP: {self.selected_map + 1}", SCREEN_WIDTH/2, SCREEN_HEIGHT/2, arcade.color.WHITE, 20, anchor_x="center")
+        
+        arcade.draw_text("Press M to change Map | Press O to change Mode", SCREEN_WIDTH/2, SCREEN_HEIGHT/2 - 100, arcade.color.LIGHT_GRAY, 15, anchor_x="center")
+        arcade.draw_text("CLICK ANYWHERE TO START", SCREEN_WIDTH/2, 100, arcade.color.WHITE, 25, anchor_x="center", bold=True)
+
+    def on_key_press(self, key, modifiers):
+        if key == arcade.key.M:
+            from world import MAPS
+            self.selected_map = (self.selected_map + 1) % len(MAPS)
+        elif key == arcade.key.O:
+            self.is_ai_mode = not self.is_ai_mode
+
     def on_mouse_press(self, x, y, button, modifiers):
-        gv = GameView()
+        gv = GameView(self.selected_map, self.is_ai_mode)
         gv.setup()
         self.window.show_view(gv)
 
 class Player(arcade.Sprite):
-    def __init__(self, name):
+    def __init__(self, name, skin_path):
         super().__init__()
         self.name, self.is_it, self.coins, self.speed_boost_timer = name, False, 0, 0
         self.scale = SPRITE_SCALING
-        self.idle_texture = arcade.load_texture(f"{PATH_PLAYER}_idle.png")
-        self.jump_texture = arcade.load_texture(f"{PATH_PLAYER}_jump.png")
-        self.walk_textures = [arcade.load_texture(f"{PATH_PLAYER}_walk1.png"), 
-                              arcade.load_texture(f"{PATH_PLAYER}_walk2.png")]
+        self.idle_texture = arcade.load_texture(f"{skin_path}_idle.png")
+        self.jump_texture = arcade.load_texture(f"{skin_path}_jump.png")
+        self.walk_textures = [arcade.load_texture(f"{skin_path}_walk1.png"), 
+                              arcade.load_texture(f"{skin_path}_walk2.png")]
         self.texture, self.cur_texture = self.idle_texture, 0
 
     def execute_command(self, cmd, physics_engine):
@@ -44,14 +67,26 @@ class Player(arcade.Sprite):
         else: self.texture = self.idle_texture
 
 class GameView(arcade.View):
-    def __init__(self):
+    def __init__(self, map_index, is_ai_mode):
         super().__init__()
-        self.world = WorldCoordinates()
+        self.world = WorldCoordinates(map_index)
         self.wall_list, self.coin_list = arcade.SpriteList(use_spatial_hash=True), arcade.SpriteList()
-        self.player1, self.player2 = Player("P1"), Player("CPU")
+        
+        # Players with Different Skins
+        self.player1 = Player("P1", PATH_PLAYER_1)
+        self.player2 = Player("P2", PATH_PLAYER_2)
+        
         self.tag_timer, self.tag_cooldown = TAG_TIMER_START, 0
+        
+        # P1 is always Keyboard
         self.p1_control = KeyboardController({arcade.key.W: CMD_UP, arcade.key.A: CMD_LEFT, arcade.key.D: CMD_RIGHT})
-        self.p2_control = AIController(self.player2, self.player1, self.coin_list, self.world)
+        
+        # P2 is either AI or Keyboard
+        self.is_ai_mode = is_ai_mode
+        if is_ai_mode:
+            self.p2_control = AIController(self.player2, self.player1, self.coin_list, self.world)
+        else:
+            self.p2_control = KeyboardController({arcade.key.UP: CMD_UP, arcade.key.LEFT: CMD_LEFT, arcade.key.RIGHT: CMD_RIGHT})
 
     def setup(self):
         for pos, ent in self.world.coordinate_object_dict.items():
@@ -62,7 +97,7 @@ class GameView(arcade.View):
                 s = arcade.Sprite(PATH_OBSTACLE, TILE_SCALING)
                 s.position = (cx, cy + (GRID_UNIT_SIZE//2 if ent == PLATFORM_OBJECT else 0)); self.wall_list.append(s)
         
-        for _ in range(8):
+        for _ in range(12):
             c = arcade.Sprite(PATH_COIN, 0.5); c.visible = False; self.coin_list.append(c)
         self.coin_service = CoinService(self.world)
         self.coin_service.refresh_coins(self.coin_list)
@@ -74,8 +109,6 @@ class GameView(arcade.View):
 
     def on_update(self, dt):
         self.phys1.update(); self.phys2.update()
-        
-        # Screen Bounding Clamping
         for p in [self.player1, self.player2]:
             if p.left < 0: p.left = 0
             if p.right > SCREEN_WIDTH: p.right = SCREEN_WIDTH
@@ -85,7 +118,10 @@ class GameView(arcade.View):
                 p.change_y = 0
 
         self.player1.update_animation(); self.player2.update_animation()
-        self.player2.execute_command(self.p2_control.get_command(dt), self.phys2)
+        
+        # Handle P2 based on mode
+        if self.is_ai_mode:
+            self.player2.execute_command(self.p2_control.get_command(dt), self.phys2)
         
         self.tag_timer -= dt
         if self.tag_cooldown > 0: self.tag_cooldown -= dt
@@ -112,7 +148,6 @@ class GameView(arcade.View):
         self._draw_ui()
 
     def _draw_ui(self):
-        # Draw Banners based on player IT status
         for i, p in enumerate([self.player1, self.player2]):
             x = 20 if i == 0 else SCREEN_WIDTH - 220
             color = arcade.color.RED if p.is_it else arcade.color.GREEN
@@ -122,23 +157,39 @@ class GameView(arcade.View):
         arcade.draw_text(f"TIME: {int(self.tag_timer)}", SCREEN_WIDTH/2, SCREEN_HEIGHT-45, arcade.color.WHITE, 18, anchor_x="center")
 
     def on_key_press(self, key, _):
-        cmd = self.p1_control.handle_press(key)
-        if cmd: self.player1.execute_command(cmd, self.phys1)
+        # P1 Keys
+        cmd1 = self.p1_control.handle_press(key)
+        if cmd1: self.player1.execute_command(cmd1, self.phys1)
+        
+        # P2 Keys (Only if not AI mode)
+        if not self.is_ai_mode:
+            cmd2 = self.p2_control.handle_press(key)
+            if cmd2: self.player2.execute_command(cmd2, self.phys2)
+
     def on_key_release(self, key, _):
-        cmd = self.p1_control.handle_release(key)
-        if cmd: self.player1.execute_command(cmd, self.phys1)
+        cmd1 = self.p1_control.handle_release(key)
+        if cmd1: self.player1.execute_command(cmd1, self.phys1)
+        
+        if not self.is_ai_mode:
+            cmd2 = self.p2_control.handle_release(key)
+            if cmd2: self.player2.execute_command(cmd2, self.phys2)
 
 class GameOverView(arcade.View):
-    def __init__(self, winner): super().__init__(); self.winner = winner
+    def __init__(self, winner):
+        super().__init__()
+        self.winner = winner
     def on_draw(self):
         self.clear()
         arcade.draw_text(f"WINNER: {self.winner}", SCREEN_WIDTH/2, SCREEN_HEIGHT/2, arcade.color.WHITE, 30, anchor_x="center")
         arcade.draw_text("Click to Play Again", SCREEN_WIDTH/2, SCREEN_HEIGHT/2-40, arcade.color.GRAY, 15, anchor_x="center")
     def on_mouse_press(self, x, y, button, modifiers):
-        gv = GameView(); gv.setup(); self.window.show_view(gv)
+        self.window.show_view(MenuView())
 
 def main():
     window = arcade.Window(SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_TITLE)
-    gv = MenuView(); window.show_view(gv); arcade.run()
+    gv = MenuView()
+    window.show_view(gv)
+    arcade.run()
 
-if __name__ == "__main__": main()
+if __name__ == "__main__":
+    main()
