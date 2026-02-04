@@ -5,29 +5,30 @@ PLATFORM, OBSTACLE, COIN, PLATFORM_OBJECT = 1, 2, 3, 4
 
 # Map Pool: Orthogonal data structure for levels
 MAPS = [
-    [ # Map 0: Staggered Staircase Design
-        "PPPPPPPPPPPPPPPPPPPP", # Floor
+    [  # Map 0: Staggered Staircase Design
+        "PPPPPPPPPPPPPPPPPPPP",  # Floor
         "....................",
-        "....PPP......PPP....", # Offset platforms
+        "....PPP......PPP....",  # Offset platforms
         "..........PP........",
-        "..X....PP........X..", # Use X for high ground perches
+        "..X....PP........X..",  # Use X for high ground perches
         "....PP........PP....",
-        "..........X.........", # Center focal point
+        "..........X.........",  # Center focal point
         "...PP..........PP...",
         "X..........P.......X",
     ],
-     [ # Map 1: The AI-Chimney (Vertical paths on the sides and center)
+    [  # Map 1:
         "PPPPPPPPPPPPPPPPPPPP",
         "....................",
-        ".PP.....PPPP.....PP.", # Row 3: Large gap in center
+        ".PP.....PPPP.....PP.",  # Row 3: Large gap in center
         "....................",
-        ".....PP......PP.....", # Row 5: Large gaps on sides
+        ".....PP......PP.....",  # Row 5: Large gaps on sides
         "....................",
-        ".PP.....PPPP.....PP.", # Row 7
+        ".PP.....PPPP.....PP.",  # Row 7
         "....................",
-        "X..................X", # Row 9
-    ]
+        "X..................X",  # Row 9
+    ],
 ]
+
 
 class ObstacleMatrix:
     def __init__(self, map_index):
@@ -42,8 +43,16 @@ class ObstacleMatrix:
 
     def _get_row_from_index(self, index):
         index += 1
-        return 1 if index < self.width else (index // self.width if index % self.width == 0 else (index // self.width) + 1)
-    
+        return (
+            1
+            if index < self.width
+            else (
+                index // self.width
+                if index % self.width == 0
+                else (index // self.width) + 1
+            )
+        )
+
     def _get_column_from_index(self, index):
         index += 1
         modulus = index % self.width
@@ -55,10 +64,14 @@ class ObstacleMatrix:
             for col_idx, char in enumerate(row_str):
                 col_num = col_idx + 1
                 val = 0
-                if char.upper() == "P": val = PLATFORM
-                elif char.upper() == "O": val = OBSTACLE
-                elif char.upper() == "X": val = PLATFORM_OBJECT
+                if char.upper() == "P":
+                    val = PLATFORM
+                elif char.upper() == "O":
+                    val = OBSTACLE
+                elif char.upper() == "X":
+                    val = PLATFORM_OBJECT
                 self.matrix[(row_num - 1) * self.width + col_num - 1] = val
+
 
 class WorldCoordinates:
     def __init__(self, map_index):
@@ -80,12 +93,15 @@ class WorldCoordinates:
             return self.obstacle_matrix.get(grid_y, grid_x)
         return 0
 
+
 class CoinService:
     def __init__(self, world_coords):
         self.spawn_points = []
         for pos, val in world_coords.coordinate_object_dict.items():
             if val in [PLATFORM, PLATFORM_OBJECT]:
-                self.spawn_points.append((pos[0] + GRID_UNIT_SIZE//2, pos[1] + GRID_UNIT_SIZE))
+                self.spawn_points.append(
+                    (pos[0] + GRID_UNIT_SIZE // 2, pos[1] + GRID_UNIT_SIZE)
+                )
 
     def refresh_coins(self, coin_list):
         if sum(1 for c in coin_list if c.visible) < 10:
